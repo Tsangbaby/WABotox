@@ -100,12 +100,14 @@ jobs:
           case " $archs " in *" arm64 "*) ;; *) echo "::error::arm64 slice missing ($archs)"; exit 1;; esac
           arch=$(dpkg-deb -f "$deb" Architecture)
           test "$arch" = "iphoneos-arm64e" || { echo "::error::Architecture is $arch, roothide needs iphoneos-arm64e"; exit 1; }
-          if dpkg-deb -c "$deb" | grep -q '\./var/jb/'; then echo "::error::payload uses /var/jb (rootless layout)"; exit 1; fi
-          dpkg-deb -c "$deb" | grep -Eq '(^|[ /.])Library/MobileSubstrate/DynamicLibraries/WABotox\.dylib$' \
+          listing=$(dpkg-deb -c "$deb")
+          if grep -q '/var/jb/' <<<"$listing"; then echo "::error::payload uses /var/jb (rootless layout)"; exit 1; fi
+          grep -Eq '(^|[ /.])Library/MobileSubstrate/DynamicLibraries/WABotox\.dylib$' <<<"$listing" \
             || { echo "::error::dylib not at /Library/MobileSubstrate/DynamicLibraries"; exit 1; }
           otool -l "$dylib" | grep -A4 LC_BUILD_VERSION | head -20
           # 1.1.2 guard: the class sweep must never resolve classes by name in a loop.
-          if nm -u "$dylib" | grep -q '_objc_copyClassNamesForImage\|_objc_getClassList'; then
+          undef=$(nm -u "$dylib")
+          if grep -q '_objc_copyClassNamesForImage\|_objc_getClassList' <<<"$undef"; then
             echo "::error::class enumeration API that realises Swift classes is linked"; exit 1
           fi
 
