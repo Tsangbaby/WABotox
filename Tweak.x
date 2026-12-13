@@ -40,7 +40,7 @@
 #endif
 
 #ifndef WAB_TWEAK_VERSION
-#define WAB_TWEAK_VERSION "1.1.4"
+#define WAB_TWEAK_VERSION "1.1.5"
 #endif
 
 #ifndef WAB_VERSION
@@ -464,17 +464,12 @@ static BOOL WABIsExpirationKey(NSString *key) {
 }
 %end
 
-// Same values can be reached through CFPreferences (used by the extensions and by C++ code).
-static CFPropertyListRef (*orig_CFPreferencesCopyAppValue)(CFStringRef, CFStringRef);
-static CFPropertyListRef hook_CFPreferencesCopyAppValue(CFStringRef key, CFStringRef appID) {
-	CFPropertyListRef r = orig_CFPreferencesCopyAppValue(key, appID);
-	if (r && key && CFGetTypeID(key) == CFStringGetTypeID() &&
-	    WABIsExpirationKey((__bridge NSString *)key)) {
-		CFRelease(r);
-		return NULL;
-	}
-	return r;
-}
+// 1.1.5: no CFPreferencesCopyAppValue hook any more. 1.1.4 patched its entry with MSHookFunction;
+// in shared-cache code that far from the tweak the hook can end up as a `brk #1` trampoline, and
+// once WhatsApp's crash reporter owns the exception port the first caller dies with
+// EXC_BREAKPOINT at CFPreferencesCopyAppValue+0 (seen when tapping the attachment button:
+// keyboard dock -> dictation check -> AFPreferences). The expiration keys stay covered by the
+// NSUserDefaults hooks, the expired-build state machine and the deprecated-platform cutoff hook.
 
 #pragma mark - WhatsApp-specific hooks
 
@@ -1128,8 +1123,6 @@ static void WABLoadConfig(void) {
 			WAB_HOOK_AVAIL("_availability_version_check");
 			WAB_HOOK_AVAIL("__availability_version_check");
 
-			MSHookFunction((void *)CFPreferencesCopyAppValue, (void *)hook_CFPreferencesCopyAppValue,
-			               (void **)&orig_CFPreferencesCopyAppValue);
 
 			// Resolve the protobuf accessors now so the first login is covered; retry once the app is running.
 			WABInstallReportingHooks(YES);

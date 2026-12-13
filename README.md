@@ -24,6 +24,15 @@ Three other gaps:
    `dictionaryForKey:`, `boolForKey:` and `CFPreferencesCopyAppValue` all bypassed the hook.
 3. **Nothing was observable.** There was no way to tell "tweak not loaded" from "hook missed".
 
+## 1.1.5
+
+1.1.4 crashed when tapping the attachment button: `EXC_BREAKPOINT (brk #1)` at
+`CFPreferencesCopyAppValue + 0`, reached from UIKit's keyboard dock → dictation check →
+`AFPreferences`. The entry of that shared-cache function had been patched by the tweak's own
+`MSHookFunction`, and the breakpoint-style trampoline was no longer serviced. The
+`CFPreferencesCopyAppValue` hook is removed; the `NSUserDefaults` hooks, the expired-build state
+machine and the `WAIsAfterDeprecatedPlatformCutoffDate` hook still remove the "update iOS" gate.
+
 ## 1.1.2
 
 1.1.1 still crashed, two seconds after launch: `WABotox+0x81ac → objc_getClass → look_up_class →
@@ -63,7 +72,7 @@ image (`objc_copyClassNamesForImage`, app bundle only) and only after launch.
   Cap is a build flag (`WAB_AVAIL_CAP_MAJOR/MINOR`), not a hardcode.
 - Reporting setters (`setOsVersion:`, `setOsBuildNumber:`) are found by class keyword
   (`UserAgent`, `ClientPayload`, `ClientInfo`, `DeviceInfo`, `AppInfo`) instead of exact names.
-- Preferences: all `NSUserDefaults` getters plus `CFPreferencesCopyAppValue` drop any key
+- Preferences: all `NSUserDefaults` getters drop any key
   matching the expiration family, not just `appExpirationDeviceDateFromServer`.
 - Alert-level fallback: a presented `UIAlertController` (or any view controller whose class name
   contains `Expired`/`Deprecat`) whose title/message matches the deprecation wording is dropped,
